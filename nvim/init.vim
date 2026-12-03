@@ -54,6 +54,7 @@ if has('nvim')
 	set undofile inccommand=split
 
 	" load lua stuff
-	lua require'lsconf'
 	lua require'diffsign'
+	lua require'ctags'
+	lua require'lsconf'
 endif

@@ -1,11 +1,84 @@
 #!/bin/sh
-# one-line machine health for the tmux status bar: reclaimable memory + 1m load
+# machine health for running by hand, one line per category, led by a quick
+# green/red verdict:
+# cpu:  usage overall and on the busiest core, sampled over 0.2s when run
+#       (macos: recent %cpu from ps, busiest process instead of core);
+#       load as % of cores (1m, trend arrow vs 15m, 5m and 15m averages)
+# mem:  reclaimable memory, swap in use
+# disk: usage of the root volume (macos: the data volume), io stall
+#       (% of time tasks waited on io, linux psi)
+# a value that can't be read shows as '-' and is left out of the verdict
+cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null)
 if [ -r /proc/meminfo ]; then
-    mem=$(awk '/^MemTotal/{t=$2} /^MemAvailable/{a=$2} END{print int(a*100/t)"%"}' /proc/meminfo)
-    load=$(cut -d' ' -f1 /proc/loadavg)
+    unit=core
+    read -r memfree memgb swap <<EOF
+$(awk '/^MemTotal/{t=$2} /^MemAvailable/{a=$2} /^SwapTotal/{st=$2} /^SwapFree/{sf=$2}
+    END{if (t) printf "%d %.1f %d", a*100/t, a/1048576, st ? (st-sf)*100/st : 0}' /proc/meminfo)
+EOF
+    read -r l1 l5 l15 _ < /proc/loadavg
+    # per-cpu counters now and 0.2s later: busy % = share of non-idle time
+    s1=$(grep '^cpu' /proc/stat)
+    sleep 0.2
+    read -r cpu core <<EOF
+$(printf '%s\n' "$s1" | awk 'function tot(  s, k){for (k=2; k<=9; k++) s+=$k; return s}
+    NR==FNR{t[$1]=tot(); i[$1]=$5+$6; next}
+    /^cpu/{dt=tot()-t[$1]; u = dt>0 ? 100*(dt-($5+$6-i[$1]))/dt : 0
+        if ($1=="cpu") all=u; else if (u>max) max=u }
+    END{printf "%.0f %.0f", all, max}' - /proc/stat)
+EOF
+    [ -r /proc/pressure/io ] && read -r io io1 io5 <<EOF
+$(awk -F'[ =]' '/^some/{print $3, $5, $7}' /proc/pressure/io 2>/dev/null)
+EOF
 else
-    mem=$(memory_pressure -Q | awk '/percentage/{print $5}')
-    load=$(sysctl -n vm.loadavg | awk '{print $2}')
+    # no per-core counters here: %cpu of the busiest process, capped at a core
+    unit=process
+    memfree=$(memory_pressure -Q 2>/dev/null | awk '/percentage/{print $5+0}')
+    [ -n "$memfree" ] && memgb=$(sysctl -n hw.memsize | awk -v p="$memfree" '{printf "%.1f", $1*p/100/1073741824}')
+    # e.g. 'total = 2.00G  used = 512.00M ...': sizes can differ in unit
+    swap=$(sysctl -n vm.swapusage 2>/dev/null | awk '
+        function mb(x,  u) { u = substr(x, length(x)); return x * (u == "G" ? 1024 : u == "K" ? 1/1024 : 1) }
+        {t=mb($3); u=mb($6); printf "%d", t ? u*100/t : 0}')
+    read -r _ l1 l5 l15 _ <<EOF
+$(sysctl -n vm.loadavg 2>/dev/null)
+EOF
+    read -r cpu core <<EOF
+$(ps -A -o %cpu= | awk -v c="$cores" '{s+=$1; if ($1>m) m=$1}
+    END{if (c) printf "%.0f %.0f", s/c, m>100 ? 100 : m}')
+EOF
 fi
-echo "mem $mem free, load $load"
+# macos keeps user data on its own volume, / is the small read-only system one
+vol=/; [ -d /System/Volumes/Data ] && vol=/System/Volumes/Data
+disk=$(df -Pk "$vol" 2>/dev/null | awk 'NR==2{print $5+0}')
+
+awk -v unit="$unit" -v cores="$cores" -v cpu="$cpu" -v core="$core" \
+    -v l1="$l1" -v l5="$l5" -v l15="$l15" -v memfree="$memfree" -v memgb="$memgb" \
+    -v swap="$swap" -v disk="$disk" -v io="$io" -v io1="$io1" -v io5="$io5" '
+function has(x) { return x != "" }
+function p(x) { return has(x) ? sprintf("%.0f%%", x) : "-" }
+BEGIN {
+    load = "load -"
+    if (has(l1) && cores > 0) {
+        now = l1*100/cores; avg = l15*100/cores
+        arrow = now > avg+5 ? "↑" : now < avg-5 ? "↓" : "→"
+        load = sprintf("load %.0f%%%s (%s on %d cores, 5m %s, 15m %s)",
+            now, arrow, l1, cores, p(l5*100/cores), p(avg))
+    }
+
+    if (has(cpu) && cpu >= 90) v = v ", cpu maxed"
+    else if (has(core) && core >= 75) v = v ", a " unit " busy"
+    if (has(now) && now > 100) v = v ", overloaded"
+    if (has(memfree) && memfree < 10) v = v ", low mem"
+    if (has(swap) && swap > 50) v = v ", swap used"
+    if (has(disk) && disk >= 90) v = v ", disk full"
+    if (has(io) && io >= 10) v = v ", io stalled"
+    color = v ? "31" : "32"
+    v = "|" (v ? substr(v, 3) : "ok") "|"
+
+    print "\033[1;" color "m" v "\033[0m"
+    printf "cpu  %s (busiest %s %s), %s\n", p(cpu), unit, p(core), load
+    printf "mem  %s%s free, swap %s used\n", p(memfree), has(memgb) ? " (" memgb "G)" : "", p(swap)
+    printf "disk %s used", p(disk)
+    if (has(io)) printf ", io stall %s (1m %s, 5m %s)", p(io), p(io1), p(io5)
+    print ""
+}'
 # vim: ft=sh

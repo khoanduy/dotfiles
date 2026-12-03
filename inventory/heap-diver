@@ -1,11 +1,24 @@
 #!/usr/bin/env bash
+# debug a running jvm with jdb
+#   heap-diver run <cmd...>   start <cmd> with the debug agent listening on the
+#                             host and port it asks for (localhost:5005)
+#   heap-diver [host] [port]  attach jdb to a jvm started that way
 set -euo pipefail
 
-host="${1:-}"
-port="${2:-}"
+run='' host='' port=''
+if [ "${1:-}" = run ]; then
+    run=1; shift
+    [ $# -eq 0 ] && { echo 'usage: heap-diver run <cmd...>' >&2; exit 2; }
+else
+    host="${1:-}"; port="${2:-}"
+fi
+[ -z "$host" ] && { printf 'host [localhost]: '; read -r host </dev/tty; host="${host:-localhost}"; }
+[ -z "$port" ] && { printf 'port [5005]: '; read -r port </dev/tty; port="${port:-5005}"; }
 
-[ -z "$host" ] && { printf 'host [localhost]: '; read -r host; host="${host:-localhost}"; }
-[ -z "$port" ] && { printf 'port [5005]: '; read -r port; port="${port:-5005}"; }
+if [ -n "$run" ]; then
+    agent="-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=$host:$port"
+    JDK_JAVA_OPTIONS="${JDK_JAVA_OPTIONS:+$JDK_JAVA_OPTIONS }$agent" exec "$@"
+fi
 
 jdb -connect "com.sun.jdi.SocketAttach:hostname=$host,port=$port"
 # vim:ft=bash

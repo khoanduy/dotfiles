@@ -33,6 +33,9 @@ if [[ -z $BASH_COMPLETION_VERSINFO ]]; then
     fi
 fi
 
+export EDITOR=nvim
+export VISUAL=nvim
+
 # git branch and status in prompt
 if [[ -f ~/.git-prompt.sh ]]; then
     . ~/.git-prompt.sh
@@ -45,14 +48,6 @@ if [[ -f ~/.git-prompt.sh ]]; then
 else
     PS1='\u@\h:\[\e[1m\]\W\[\e[0m\]\$ '
 fi
-
-export EDITOR=nvim
-export VISUAL=nvim
-
-# don't uncomment, just notes for running java debug
-# export JDK_JAVA_OPTIONS='-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=localhost:5005'
-# jdb -connect "com.sun.jdi.SocketAttach:hostname=localhost,port=5005"
-# unset JDK_JAVA_OPTIONS
 
 alias grep='grep --color=auto'
 alias ls='ls --color=auto'
