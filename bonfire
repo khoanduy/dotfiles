@@ -5,9 +5,16 @@ set -eu
 echo '> installing essential packages'
 case $(uname -s) in
     Linux)
-        sudo apt-get update && sudo apt-get upgrade -y
-        sudo apt-get install -y git bash tmux vim-gtk3 neovim tree ncdu wl-clipboard
-        sudo apt-get install -y universal-ctags curl ripgrep jq htop
+        if command -v dnf >/dev/null 2>&1; then
+            sudo dnf upgrade -y && sudo dnf install -y git bash curl neovim tree ncdu wl-clipboard
+            sudo dnf install -y ctags ripgrep jq bash-completion cascadia-mono-fonts
+        elif command -v apt-get >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get upgrade -y
+            sudo apt-get install -y git bash curl neovim tree ncdu wl-clipboard
+            sudo apt-get install -y universal-ctags ripgrep jq fonts-cascadia-code
+        else
+            echo '! unsupported linux: need dnf or apt' >&2; exit 1
+        fi
         ;;
     Darwin)
         xcode-select -p >/dev/null 2>&1 || {
@@ -20,24 +27,19 @@ case $(uname -s) in
             eval "$(/opt/homebrew/bin/brew shellenv)"
         }
         brew update
-        brew install git bash tmux neovim tree ncdu htop universal-ctags ripgrep jq bash-completion@2
+        brew install git bash neovim tree ncdu htop universal-ctags ripgrep jq bash-completion@2 font-cascadia-mono
         ;;
     *)  echo '! unsupported os: only linux and mac' >&2; exit 1 ;;
 esac
 
 echo '> linking dotfiles'
-mkdir -p ~/.config ~/work ~/lab ~/.claude/skills
+mkdir -p ~/.config ~/work ~/lab
+ln -sfn "$(pwd)/nvim" ~/.config/nvim
 ln -sfn "$(pwd)/.vimrc" ~/.vimrc
-ln -sfn "$(pwd)/.tmux.conf" ~/.tmux.conf
 ln -sfn "$(pwd)/.gitignore" ~/.gitignore
 ln -sfn "$(pwd)/.psqlrc" ~/.psqlrc
 ln -sfn "$(pwd)/.bashrc" ~/.bashrc
-ln -sfn "$(pwd)/nvim" ~/.config/nvim
 [ -f ~/.bash_profile ] || echo '[ -r ~/.bashrc ] && . ~/.bashrc' >> ~/.bash_profile
-
-echo '> configuring claude'
-ln -sfn "$(pwd)/claude/CLAUDE.md" ~/.claude/CLAUDE.md
-cp -rf "$(pwd)/claude/skills/." ~/.claude/skills/
 
 echo '> linking inventory scripts'
 mkdir -p ~/.local/bin
@@ -50,9 +52,9 @@ git config --global core.excludesFile ~/.gitignore
 git config --global user.name 'Khoa Nguyen'
 git config --global push.autoSetupRemote true
 git config --global pull.rebase true
-git config --global core.editor vim
-git config --global diff.tool vimdiff
-git config --global merge.tool vimdiff
+git config --global core.editor nvim
+git config --global diff.tool nvimdiff
+git config --global merge.tool nvimdiff
 git config --global mergetool.keepBackup false
 
 echo '> installing git prompt'

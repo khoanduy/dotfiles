@@ -49,8 +49,6 @@ vim.lsp.config('tsgo', {
     root_markers = {'tsconfig.json', 'jsconfig.json', 'package.json', '.git'},
 })
 
-vim.lsp.enable{'clangd', 'pyright', 'tsgo'}
-
 -- java
 local java_home = os.getenv'JDTLS_JDK'
 if not java_home then return end -- TODO: required JDK version might be changed in the future
