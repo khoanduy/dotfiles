@@ -3,6 +3,9 @@ set list wop+=fuzzy spr noswf title noml wcm=<C-z>
 set completeopt+=menuone,noselect undofile inccommand=split
 let &showbreak = '+++ '
 
+" use the terminal's own text and background colors
+hi Normal guifg=NONE guibg=NONE ctermfg=NONE ctermbg=NONE
+
 " :find command should search files
 func! s:findfiles(cmdarg, _cmdcomp) abort
 	let l:out = systemlist('rg --files -. -L -S -g=!.git 2>/dev/null')
