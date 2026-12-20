@@ -1,0 +1,16 @@
+#cloud-config
+# EC2 → Launch instance → Advanced details → User data
+# Runs on first boot only. Check: sudo cloud-init status --long
+users:
+  - default
+  - name: khoa
+    shell: /bin/bash
+    groups: [sudo]
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAA...personal-laptop khoa@laptop
+
+hostname: plan10
+package_update: true
+packages: [curl, git, tmux]
