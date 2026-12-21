@@ -1,6 +1,6 @@
-set ignorecase smartcase showmatch sb nu rnu ts=4 sw=0 et
-set list wop+=fuzzy spr noswf title noml wcm=<C-z>
-set completeopt+=menuone,noselect undofile inccommand=split
+set ignorecase smartcase showmatch noswf title noml
+set completeopt+=menuone,noselect undofile icm=split
+set list wop+=fuzzy sb spr wcm=<C-z> nu rnu
 let &showbreak = '+++ '
 
 " use the terminal's own text and background colors
@@ -58,6 +58,7 @@ end, {nargs=0})
 vim.diagnostic.config{virtual_text=true, underline=true}
 vim.lsp.config('*', {
     on_attach = function(client, bufnr)
+        client.server_capabilities.semanticTokensProvider = nil
         vim.lsp.completion.enable(true, client.id, bufnr, {autotrigger=true})
         vim.lsp.inlay_hint.enable(true)
     end,
@@ -85,10 +86,7 @@ vim.lsp.config('gopls', {
     filetypes = {'go', 'gomod', 'gowork', 'gotmpl'},
     cmd = {'gopls'},
     root_markers = {'go.work', 'go.mod', '.git'},
-    settings = {gopls = {
-        staticcheck = true,
-        semanticTokens = true
-    }}
+    settings = {gopls = {staticcheck = true}}
 })
 
 -- js/ts

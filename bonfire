@@ -44,14 +44,13 @@ case $(uname -s) in
         }
         brew update
         brew install git bash tmux neovim tree ncdu htop universal-ctags ripgrep jq
-        brew install bash-completion@2 font-cascadia-mono pipx
-        brew install shellcheck socat mtr
+        brew install bash-completion@2 font-cascadia-mono pipx shellcheck socat mtr
         ;;
     *)  echo '! unsupported os: only linux and mac' >&2; exit 1 ;;
 esac
 
 echo '> linking dotfiles'
-mkdir -p ~/.config ~/.local/bin ~/work ~/lab
+mkdir -p ~/.config ~/.local/bin
 link nvim ~/.config/nvim
 link .gdbinit ~/.gdbinit
 link .tmux.conf ~/.tmux.conf
