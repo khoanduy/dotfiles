@@ -1,6 +1,17 @@
 #!/bin/sh
 # bootstrap script, safe to rerun
 set -eu
+cd "$(dirname "$0")"
+
+# link a repo file to a target, moving any real file or directory there aside
+link() {
+    if [ -e "$2" ] && [ ! -L "$2" ]; then
+        bak=$2.bak.$(date +%Y%m%d%H%M%S)
+        echo "* backing up $2 to $bak"
+        mv "$2" "$bak"
+    fi
+    ln -sfn "$(pwd)/$1" "$2"
+}
 
 echo '> installing essential packages'
 case $(uname -s) in
@@ -41,16 +52,16 @@ esac
 
 echo '> linking dotfiles'
 mkdir -p ~/.config ~/.local/bin ~/work ~/lab
-ln -sfn "$(pwd)/nvim" ~/.config/nvim
-ln -sfn "$(pwd)/.gdbinit" ~/.gdbinit
-ln -sfn "$(pwd)/.tmux.conf" ~/.tmux.conf
-ln -sfn "$(pwd)/.gitignore" ~/.gitignore
-ln -sfn "$(pwd)/.psqlrc" ~/.psqlrc
-ln -sfn "$(pwd)/.bashrc" ~/.bashrc
+link nvim ~/.config/nvim
+link .gdbinit ~/.gdbinit
+link .tmux.conf ~/.tmux.conf
+link .gitignore ~/.gitignore
+link .psqlrc ~/.psqlrc
+link .bashrc ~/.bashrc
 [ -f ~/.bash_profile ] || echo '[ -r ~/.bashrc ] && . ~/.bashrc' >> ~/.bash_profile
 
 echo '> linking essential scripts'
-ln -sfn "$(pwd)/backpack/hp-bar" ~/.local/bin/hp-bar
+link backpack/hp-bar ~/.local/bin/hp-bar
 
 echo '> configuring git'
 git config --global core.excludesFile ~/.gitignore

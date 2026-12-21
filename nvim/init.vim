@@ -46,7 +46,7 @@ au FileType help,qf nmap <buffer> q <Cmd>bdelete<CR>
 au FileType vim setl ts=8 noet
 
 lua << EOF
-vim.filetype.add{pattern={['.*%.log.*']='messages'}, extension={psql='sql'}}
+vim.filetype.add{extension={psql='sql'}}
 
 -- background tags generation
 vim.api.nvim_create_user_command('Ctags', function()
