@@ -18,10 +18,34 @@ case $(uname -s) in
     Linux)
         command -v apt-get >/dev/null 2>&1 || { echo '! unsupported linux: only ubuntu/debian' >&2; exit 1; }
         sudo apt-get update && sudo apt-get upgrade -y
-        sudo apt-get install -y git bash curl build-essential tmux neovim tree ncdu htop wl-clipboard
+        sudo apt-get install -y git bash curl build-essential tree ncdu htop wl-clipboard
         sudo apt-get install -y gdb pipx universal-ctags ripgrep jq fonts-cascadia-code
         sudo apt-get install -y shellcheck socat strace lsof tcpdump mtr-tiny bind9-dnsutils
         sudo apt-get install -y sysstat iotop-c linux-perf bpftrace bpfcc-tools
+
+        echo '> installing latest stable neovim'
+        release=$(curl -fsSL https://api.github.com/repos/neovim/neovim/releases/latest) || release=
+        tag=$(printf '%s' "$release" | jq -r .tag_name)
+        if [ -z "$tag" ]; then
+            echo '! cannot look up the latest neovim, skipping' >&2
+        elif /opt/nvim/bin/nvim --version 2>/dev/null | grep -qxF "NVIM $tag"; then
+            echo "* neovim $tag is already installed"
+        else
+            nvim=nvim-linux-$(uname -m | sed 's/aarch64/arm64/').tar.gz
+            tmp=$(mktemp -d)
+            printf '%s' "$release" | jq -r --arg n "$nvim" \
+                '.assets[] | select(.name == $n) | "\(.digest[7:])  \(.name)"' > "$tmp/sum"
+            curl -fL "https://github.com/neovim/neovim/releases/download/$tag/$nvim" -o "$tmp/$nvim"
+            (cd "$tmp" && sha256sum -c sum)
+            # unpack aside, then swap, so an interrupted install is never mistaken for a good one
+            sudo rm -rf /opt/nvim.new
+            sudo mkdir -p /opt/nvim.new
+            sudo tar -xzf "$tmp/$nvim" -C /opt/nvim.new --strip-components=1 --no-same-owner
+            sudo rm -rf /opt/nvim
+            sudo mv /opt/nvim.new /opt/nvim
+            rm -rf "$tmp"
+        fi # TODO: could use apt when nvim reaches 1.0
+        [ ! -x /opt/nvim/bin/nvim ] || sudo ln -sfn /opt/nvim/bin/nvim /usr/local/bin/nvim
 
         if command -v gsettings >/dev/null 2>&1 && gsettings list-schemas | grep -qx org.gnome.mutter; then
             echo '> configuring gnome'
@@ -43,7 +67,7 @@ case $(uname -s) in
             eval "$(/opt/homebrew/bin/brew shellenv)"
         }
         brew update
-        brew install git bash tmux neovim tree ncdu htop universal-ctags ripgrep jq
+        brew install git bash neovim tree ncdu htop universal-ctags ripgrep jq
         brew install bash-completion@2 font-cascadia-mono pipx shellcheck socat mtr
         ;;
     *)  echo '! unsupported os: only linux and mac' >&2; exit 1 ;;
@@ -53,14 +77,10 @@ echo '> linking dotfiles'
 mkdir -p ~/.config ~/.local/bin
 link nvim ~/.config/nvim
 link .gdbinit ~/.gdbinit
-link .tmux.conf ~/.tmux.conf
 link .gitignore ~/.gitignore
 link .psqlrc ~/.psqlrc
 link .bashrc ~/.bashrc
 [ -f ~/.bash_profile ] || echo '[ -r ~/.bashrc ] && . ~/.bashrc' >> ~/.bash_profile
-
-echo '> linking essential scripts'
-link backpack/hp-bar ~/.local/bin/hp-bar
 
 echo '> configuring git'
 git config --global core.excludesFile ~/.gitignore
