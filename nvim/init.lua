@@ -44,7 +44,7 @@ map('x', '<Space>g', [["0y:silent grep! '<C-r>0'<Left>]])
 -- highlight what have been yanked or pasted
 vim.api.nvim_create_autocmd({'TextYankPost', 'TextPutPost'}, {
     group = group,
-    callback = function() vim.hl.hl_op{timeout=128} end,
+    callback = function() vim.hl.hl_op{timeout = 128} end,
 })
 
 -- yank/paste to/from system clipboard
@@ -53,7 +53,7 @@ map({'n', 'x'}, '<Space>y', '"+y')
 map({'n', 'x'}, '<Space>p', '"+p')
 map('n', '<Space>P', '"+P')
 
-vim.filetype.add{extension = {psql='sql'}}
+vim.filetype.add{extension = {psql = 'sql'}}
 
 -- open the quickfix window whenever a qf command is executed
 vim.api.nvim_create_autocmd('QuickFixCmdPost', {
@@ -66,28 +66,41 @@ vim.api.nvim_create_autocmd('FileType', {
     group = group,
     pattern = {'help', 'qf'},
     callback = function(e)
-        map('n', 'q', vim.cmd.bdelete, {buf=e.buf})
+        map('n', 'q', vim.cmd.bdelete, {buf = e.buf})
     end,
 })
 
 -- background tags generation
 vim.api.nvim_create_user_command('Ctags', function()
-    local job = vim.system({'ctags', '-R', '.'}, {stdout=false, stderr=false})
+    local job = vim.system({'ctags', '-R', '.'}, {stdout = false, stderr = false})
     print('generating tags, pid: ' .. job.pid)
-end, {nargs=0})
+end, {nargs = 0})
 
 -- language server config
-vim.diagnostic.config{virtual_text=true, underline=true}
+vim.diagnostic.config{virtual_text = true, underline = true}
 vim.lsp.config('*', {
     on_attach = function(client, bufnr)
         client.server_capabilities.semanticTokensProvider = nil
-        vim.lsp.completion.enable(true, client.id, bufnr, {autotrigger=true})
+        vim.lsp.completion.enable(true, client.id, bufnr, {autotrigger = true})
         vim.lsp.inlay_hint.enable(true)
     end,
     detached = true,
 })
 
 -- all servers are disabled by default, use [:lsp enable <name>] on demand
+vim.lsp.config('clangd', {
+    filetypes = {'c', 'cpp', 'objc', 'objcpp', 'cuda'},
+    cmd = {'clangd', '--background-index'},
+    root_markers = {
+        '.clangd', '.clang-tidy', '.clang-format', 'compile_commands.json',
+        'compile_flags.txt', 'configure.ac', '.git'
+    },
+    capabilities = {
+        offsetEncoding = {'utf-8', 'utf-16'},
+        textDocument = {completion = {editsNearCursor = true}}
+    }
+})
+
 -- python
 vim.lsp.config('pyright', {
     filetypes = {'python'},
@@ -108,7 +121,7 @@ vim.lsp.config('gopls', {
     filetypes = {'go', 'gomod', 'gowork', 'gotmpl'},
     cmd = {'gopls'},
     root_markers = {'go.work', 'go.mod', '.git'},
-    settings = {gopls = {staticcheck=true}}
+    settings = {gopls = {staticcheck = true}}
 })
 
 -- js/ts
